@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="description" content="CashBook – จดรายรับรายจ่ายแบบเร็ว ซิงก์กับ Google Sheet">
+  <title>CashBook – จดรายรับรายจ่าย</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== แถบบน ===== -->
+  <header class="topbar">
+    <div class="brand"><span class="logo">฿</span>CashBook</div>
+    <button id="syncBtn" class="sync-pill" data-s="off" title="สถานะการซิงก์">
+      <span class="dot"></span><span id="syncText">ยังไม่เชื่อม</span>
+    </button>
+    <button id="settingsBtn" class="icon-btn" aria-label="ตั้งค่า">⚙️</button>
+  </header>
+
+  <main>
+    <!-- ===== หน้าจด ===== -->
+    <section id="view-add" class="view active">
+      <div class="type-toggle">
+        <button data-type="expense" class="active">รายจ่าย</button>
+        <button data-type="income">รายรับ</button>
+      </div>
+
+      <div class="amount-box">
+        <div id="editBadge" class="edit-badge" hidden>✏️ กำลังแก้ไขรายการ</div>
+        <span class="currency">฿</span><span id="amountDisplay">0</span>
+      </div>
+
+      <div class="meta-row">
+        <label class="chip" title="วันที่">
+          <span>📅</span><input type="date" id="dateInput">
+        </label>
+        <input id="noteInput" class="note-input" placeholder="📝 โน้ต (ไม่ใส่ก็ได้)" maxlength="80" enterkeyhint="done">
+      </div>
+
+      <div id="catGrid" class="cat-grid"></div>
+
+      <div class="keypad" id="keypad">
+        <button class="key" data-k="1">1</button>
+        <button class="key" data-k="2">2</button>
+        <button class="key" data-k="3">3</button>
+        <button class="key" data-k="4">4</button>
+        <button class="key" data-k="5">5</button>
+        <button class="key" data-k="6">6</button>
+        <button class="key" data-k="7">7</button>
+        <button class="key" data-k="8">8</button>
+        <button class="key" data-k="9">9</button>
+        <button class="key" data-k=".">.</button>
+        <button class="key" data-k="0">0</button>
+        <button class="key key-back" data-k="back" aria-label="ลบ">⌫</button>
+      </div>
+
+      <div class="action-row">
+        <button id="cancelEditBtn" class="btn-ghost" hidden>ยกเลิก</button>
+        <button id="deleteBtn" class="btn-ghost btn-danger" hidden>🗑️</button>
+        <button id="saveBtn" class="save-btn" disabled>บันทึก</button>
+      </div>
+    </section>
+
+    <!-- ===== หน้าสรุป ===== -->
+    <section id="view-summary" class="view">
+      <div class="month-nav">
+        <button data-step="-1" aria-label="เดือนก่อน">‹</button>
+        <h2 class="month-label"></h2>
+        <button data-step="1" aria-label="เดือนถัดไป">›</button>
+      </div>
+
+      <div class="card balance-card">
+        <div class="label">คงเหลือเดือนนี้</div>
+        <div class="big" id="sumBalance">฿0</div>
+        <div class="split">
+          <div><span>⬇️ รายรับ</span><b id="sumIncome" class="inc">฿0</b></div>
+          <div><span>⬆️ รายจ่าย</span><b id="sumExpense" class="exp">฿0</b></div>
+        </div>
+      </div>
+
+      <div class="mini-cards">
+        <div class="card mini"><div class="label" id="mini1Label">วันนี้ใช้ไป</div><div class="mid" id="mini1Val">฿0</div></div>
+        <div class="card mini"><div class="label" id="mini2Label">เฉลี่ยต่อวัน</div><div class="mid" id="mini2Val">฿0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>แยกตามหมวด</h3>
+          <div class="mini-toggle">
+            <button data-chart="expense" class="active">รายจ่าย</button>
+            <button data-chart="income">รายรับ</button>
+          </div>
+        </div>
+        <div id="chartArea">
+          <div class="donut-wrap">
+            <svg id="donut" viewBox="0 0 42 42"></svg>
+            <div class="donut-center"><small>รวม</small><b id="donutTotal">฿0</b></div>
+          </div>
+          <ul id="legend" class="legend"></ul>
+        </div>
+        <div id="chartEmpty" class="empty" hidden>ยังไม่มีข้อมูลเดือนนี้</div>
+      </div>
+    </section>
+
+    <!-- ===== หน้ารายการ ===== -->
+    <section id="view-list" class="view">
+      <div class="month-nav">
+        <button data-step="-1" aria-label="เดือนก่อน">‹</button>
+        <h2 class="month-label"></h2>
+        <button data-step="1" aria-label="เดือนถัดไป">›</button>
+      </div>
+      <div id="txList"></div>
+    </section>
+
+    <!-- ===== หน้าตั้งค่า ===== -->
+    <section id="view-settings" class="view">
+      <h2 class="page-title">⚙️ ตั้งค่า</h2>
+
+      <div class="card">
+        <h3>🔗 เชื่อม Google Sheet</h3>
+        <p class="hint">วางลิงก์ Web App ที่ได้จาก Apps Script (ลงท้ายด้วย <code>/exec</code>) และรหัสลับที่ตั้งไว้ ดูวิธีทำในไฟล์ <b>SETUP.md</b></p>
+        <label class="field">
+          <span>ลิงก์ Web App</span>
+          <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>รหัสลับ</span>
+          <input id="secretInput" type="password" placeholder="รหัสเดียวกับใน Code.gs" autocomplete="off">
+        </label>
+        <div class="btn-row">
+          <button id="saveSettingsBtn" class="btn-primary">บันทึกและทดสอบ</button>
+          <button id="syncNowBtn" class="btn-ghost">🔄 ซิงก์ตอนนี้</button>
+        </div>
+        <p class="hint" id="lastSyncText"></p>
+      </div>
+
+      <div class="card">
+        <h3>💾 สำรองข้อมูล</h3>
+        <p class="hint">ดาวน์โหลดรายการทั้งหมดเป็นไฟล์ CSV เปิดใน Excel หรือ Google Sheet ได้</p>
+        <button id="exportBtn" class="btn-ghost full">⬇️ ดาวน์โหลด CSV</button>
+        <p class="hint" id="statsText"></p>
+      </div>
+
+      <button id="backBtn" class="btn-ghost full">‹ กลับ</button>
+    </section>
+  </main>
+
+  <!-- ===== แถบล่าง ===== -->
+  <nav class="tabbar">
+    <button data-tab="add" class="active"><span>✏️</span>จด</button>
+    <button data-tab="summary"><span>📊</span>สรุป</button>
+    <button data-tab="list"><span>📋</span>รายการ</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
